@@ -13,12 +13,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15-intel]   # Apple Silicon + Intel
+        os: [macos-15, macos-15-intel]   # Apple Silicon + Intel
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -56,7 +56,7 @@ jobs:
         if: always()
         run: cp ~/Library/Logs/MacPad/macpad.log "macpad-${{ matrix.os }}.log" 2>/dev/null || echo "günlük yok" > "macpad-${{ matrix.os }}.log"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: macpad-${{ matrix.os }}
