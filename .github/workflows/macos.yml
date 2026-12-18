@@ -1,0 +1,75 @@
+name: macOS derleme + DMG
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15-intel]   # Apple Silicon + Intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ortam
+        run: sw_vers; uname -m; python3 --version
+
+      - name: Derle (.app) + açılış testi
+        run: PYTHON=python3 ./build_app.sh
+
+      - name: Finder gibi aç (LaunchServices / open)
+        run: |
+          rm -f ~/Library/Logs/MacPad/macpad.log
+          open dist/MacPad.app --args "$PWD/README.md"
+          sleep 15
+          if pgrep -f "MacPad.app/Contents/MacOS/MacPad" >/dev/null; then echo "✅ çalışıyor"; else echo "❌ çalışmıyor"; cat ~/Library/Logs/MacPad/macpad.log; exit 1; fi
+          ( screencapture -x "shot-${{ matrix.os }}.png" & P=$!; sleep 8; kill $P 2>/dev/null ) || true
+          pkill -f "MacPad.app/Contents/MacOS/MacPad" || true
+          sleep 2
+
+      - name: DMG oluştur
+        run: ./make_dmg.sh
+
+      - name: DMG'den kurulum testi
+        run: |
+          DMG=$(ls dist/*.dmg)
+          MNT=$(hdiutil attach -nobrowse -readonly "$DMG" | grep -o '/Volumes/.*' | head -1)
+          ls -la "$MNT"
+          rm -rf /tmp/inst && mkdir /tmp/inst && cp -R "$MNT/MacPad.app" /tmp/inst/
+          hdiutil detach "$MNT"
+          rm -f ~/Library/Logs/MacPad/macpad.log
+          MACPAD_SELFTEST=1 /tmp/inst/MacPad.app/Contents/MacOS/MacPad
+          grep "SELFTEST OK" ~/Library/Logs/MacPad/macpad.log
+
+      - name: Günlüğü topla
+        if: always()
+        run: cp ~/Library/Logs/MacPad/macpad.log "macpad-${{ matrix.os }}.log" 2>/dev/null || echo "günlük yok" > "macpad-${{ matrix.os }}.log"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macpad-${{ matrix.os }}
+          path: |
+            dist/*.dmg
+            shot-*.png
+            macpad-*.log
+
+      - name: Sürüme (Release) yükle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" dist/MacPad.app/Contents/Info.plist)
+          gh release view "v$VER" >/dev/null 2>&1 || gh release create "v$VER" --title "MacPad $VER" \
+            --notes "macOS için Notepad++ tarzı editör. Apple Silicon (arm64) ve Intel (x86_64) DMG. İlk açılışta: sağ tık → Aç." || true
+          gh release upload "v$VER" dist/*.dmg --clobber
