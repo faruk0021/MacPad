@@ -92,3 +92,28 @@ Ayarlar ve oturum: `~/Library/Application Support/Cihan/MacPad/` (eklentiler `pl
 
 Bilinçli olarak güvenilen alanlar: eklentiler ve "Çalıştır" komutları sizin yetkinizle kod çalıştırır —
 yalnızca güvendiğiniz eklentileri kurun. Uygulama Apple tarafından imzalanmamıştır (yerel ad-hoc imza).
+
+## Apple imzası (Developer ID) ve onay (notarization)
+
+Şirket bilgisayarlarındaki yetki denetim yazılımları ve macOS Gatekeeper imzasız uygulamaları engeller.
+Uygulamayı yayıncı adınızla imzalamak için:
+
+1. **Apple Developer Program** üyeliği (developer.apple.com, yıllık 99 $) alın.
+2. Xcode → Settings → Accounts → Manage Certificates → **Developer ID Application** sertifikası oluşturun,
+   Anahtar Zinciri'nden **.p12** olarak dışa aktarın (bir parola belirleyin).
+3. appleid.apple.com → Oturum Açma ve Güvenlik → **Uygulamaya özel parola** oluşturun.
+4. GitHub deposunda **Settings → Secrets and variables → Actions → New repository secret** ile ekleyin:
+
+| Secret | Değer |
+|---|---|
+| `MACOS_CERT_P12` | `base64 -i sertifika.p12 \| pbcopy` çıktısı |
+| `MACOS_CERT_PASSWORD` | .p12 parolası |
+| `APPLE_ID` | Apple kimliği e-postası |
+| `APPLE_TEAM_ID` | 10 karakterlik Team ID (developer.apple.com → Membership) |
+| `APPLE_APP_PASSWORD` | 3. adımdaki uygulamaya özel parola |
+
+5. **Actions → macOS derleme + DMG → Run workflow**. DMG'ler imzalanıp Apple onayından geçirilerek
+   Release'teki imzasız dosyaların yerine yüklenir.
+
+Yerelde imzalamak için: `SIGN_IDENTITY="Developer ID Application: Ad (TEAMID)" ./build_app.sh`
+ve `APPLE_ID=… APPLE_TEAM_ID=… APPLE_APP_PASSWORD=… SIGN_IDENTITY=… ./make_dmg.sh`

@@ -36,9 +36,17 @@ rm -rf build dist
 
 APP=dist/MacPad.app
 xattr -cr "$APP" 2>/dev/null || true
-# Tüm paketi yerel (ad-hoc) imzayla yeniden imzala; doğrula
-codesign --force --deep --sign - "$APP"
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+  # Apple Developer ID ile imza + Hardened Runtime (notarization için zorunlu)
+  echo "==> Developer ID ile imzalanıyor: $SIGN_IDENTITY"
+  codesign --force --deep --timestamp --options runtime \
+           --entitlements entitlements.plist --sign "$SIGN_IDENTITY" "$APP"
+else
+  echo "==> Yerel (ad-hoc) imza — yayıncı adı görünmez (SIGN_IDENTITY tanımlı değil)"
+  codesign --force --deep --sign - "$APP"
+fi
 codesign --verify --deep --strict "$APP" && echo "    imza doğrulandı"
+codesign -dv "$APP" 2>&1 | grep -E "Authority=|TeamIdentifier=|Signature=" | sed 's/^/    /' || true
 
 echo "==> Açılış testi"
 rm -f "$HOME/Library/Logs/MacPad/macpad.log"
